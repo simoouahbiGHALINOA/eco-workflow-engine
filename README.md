@@ -1,24 +1,42 @@
 # ECO-SYS Workflow Engine
 
-A service-contract and dependency validation starter for modular ecosystem services.
+> A local starter for Workflow Engine in infrastructure and service architecture.
 
-This repository is a runnable Node.js 22 starter with a local browser UI, health endpoint, deterministic demo, tests, and CI. It uses no external services or credentials.
+## What this repository is for
 
-## Requirements
+This repository is the ECO-SYS starting point for **Workflow Engine**. Its focus is modeling service boundaries and validating a local dependency graph. Use it to explore the problem area, add domain rules, and validate changes locally.
 
-- Node.js 22 or newer
-- npm 10 or newer
+## What it can do today
 
-## Install and run
+The demo checks a sample graph for duplicate service names and missing dependencies. It does not deploy services or call cloud providers.
+
+## What you will find
+
+- `src/core.js` — tested domain helpers for the service architecture demo.
+- `server.mjs` — a small Node.js HTTP server with a browser UI and JSON endpoints.
+- `public/` — the local interface and its styles.
+- `test/core.test.js` — unit and HTTP tests.
+- `docs/` — architecture and development notes.
+- `.github/workflows/ci.yml` — install, lint, build, and test checks.
+
+## What solution you get
+
+A small, deterministic architecture check that catches incomplete service references before integration.
+
+The local app exposes `GET /api/health` for readiness and `GET /api/demo` for the deterministic example. The browser button runs that same example.
+
+## Run it
+
+Requirements: Node.js 22+ and npm 10+.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173) and select **Run local demo**.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173).
 
-## Quality checks
+Run the checks before changing or sharing the starter:
 
 ```sh
 npm run lint
@@ -26,10 +44,10 @@ npm run build
 npm test
 ```
 
-The HTTP health check is available at `/api/health`; the deterministic sample is available at `/api/demo`.
+## Next steps
 
-## Scope and safety
+Document service contracts and add graph fixtures for cycles, optional dependencies, and version compatibility.
 
-This is a starter, not a production implementation. The demo is local and deterministic. Security examples inspect sample configuration only. Compute examples simulate scheduling. System and firmware examples validate manifests read-only and do not write to hardware.
+## Scope
 
-See [architecture notes](docs/ARCHITECTURE.md) and [development guide](docs/DEVELOPMENT.md).
+This is a functional starter, not a production-ready platform. It uses no external services, credentials, database, or hardware. Add integrations only with explicit configuration, tests, and operational documentation.
