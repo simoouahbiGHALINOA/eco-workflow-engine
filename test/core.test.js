@@ -2,77 +2,114 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../server.mjs';
 import {
-  auditSecurityConfig,
-  auditSystemManifest,
-  buildPlan,
-  createBuildMatrix,
+  executeWorkflow,
   project,
   runDemo,
-  scheduleJobs,
-  summarizeMetrics,
-  validateEcosystemContract,
-  validateServiceGraph,
+  sampleWorkflow,
+  validateWorkflow,
 } from '../src/core.js';
 
-test('project metadata and demo are ready', () => {
+test('project metadata describes the workflow engine', () => {
   assert.equal(project.name, 'eco-workflow-engine');
   assert.equal(project.runtime, 'Node.js 22');
-  assert.equal(typeof runDemo().mode, 'string');
-  assert.ok(runDemo().mode.length > 0);
+  assert.equal(runDemo().result.status, 'succeeded');
 });
 
-test('developer plans reject blank and oversized input', () => {
-  assert.throws(() => buildPlan('  '), TypeError);
-  assert.throws(() => buildPlan('x'.repeat(501)), RangeError);
-  assert.equal(buildPlan('Ship a tested feature').steps.length, 4);
+test('sample workflow validates and executes dependencies before consumers', () => {
+  const validation = validateWorkflow(sampleWorkflow);
+  assert.equal(validation.valid, true);
+  assert.deepEqual(validation.order, ['planned', 'available', 'remaining', 'summary']);
+
+  const result = executeWorkflow(sampleWorkflow);
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.outputs.remaining, 8);
+  assert.equal(result.outputs.summary, 'Planned: 12 Remaining: 8');
 });
 
-test('build matrices require unique runtime names', () => {
-  assert.throws(() => createBuildMatrix([]), TypeError);
-  assert.throws(() => createBuildMatrix(['Node', 'Node']), TypeError);
-  assert.equal(createBuildMatrix(['Node']).length, 1);
+test('validator rejects missing dependencies, undeclared output references, and cycles', () => {
+  const missingDependency = {
+    id: 'release',
+    name: 'Release',
+    steps: [{ id: 'publish', name: 'Publish', operation: 'set', value: true, dependsOn: ['build'] }],
+  };
+  assert.match(validateWorkflow(missingDependency).errors.join(' '), /depends on missing step build/);
+
+  const undeclaredReference = {
+    id: 'release',
+    name: 'Release',
+    steps: [
+      { id: 'build', name: 'Build', operation: 'set', value: 1, dependsOn: [] },
+      { id: 'publish', name: 'Publish', operation: 'sum', inputs: [{ step: 'build' }], dependsOn: [] },
+    ],
+  };
+  assert.match(validateWorkflow(undeclaredReference).errors.join(' '), /must declare build in dependsOn/);
+
+  const cyclic = {
+    id: 'release',
+    name: 'Release',
+    steps: [
+      { id: 'build', name: 'Build', operation: 'set', value: 1, dependsOn: ['publish'] },
+      { id: 'publish', name: 'Publish', operation: 'set', value: 1, dependsOn: ['build'] },
+    ],
+  };
+  assert.match(validateWorkflow(cyclic).errors.join(' '), /contain a cycle/);
 });
 
-test('service graphs report missing dependencies', () => {
-  assert.equal(validateServiceGraph([{ name: 'api', dependencies: ['db'] }]).valid, false);
-  assert.equal(validateServiceGraph([{ name: 'api', dependencies: [] }]).valid, true);
+test('validator enforces bounded workflow and step inputs', () => {
+  assert.equal(validateWorkflow({ id: 'empty', name: 'Empty', steps: [] }).valid, false);
+  assert.equal(validateWorkflow({
+    id: 'invalid-operation',
+    name: 'Invalid operation',
+    steps: [{ id: 'step', name: 'Step', operation: 'shell', dependsOn: [] }],
+  }).valid, false);
+  assert.throws(() => executeWorkflow({
+    id: 'wrong-type',
+    name: 'Wrong type',
+    steps: [
+      { id: 'text', name: 'Text', operation: 'set', value: 'not a number', dependsOn: [] },
+      { id: 'sum', name: 'Sum', operation: 'sum', inputs: [{ step: 'text' }], dependsOn: ['text'] },
+    ],
+  }), /only sum finite numeric outputs/);
 });
 
-test('security audit reports unsafe local configuration', () => {
-  const result = auditSecurityConfig({ debug: true, publicAdmin: true, encryptionAtRest: false });
-  assert.equal(result.passed, false);
-  assert.ok(result.findings.includes('debug-mode-enabled'));
+test('engine rejects non-finite arithmetic and oversized string values', () => {
+  const overflow = {
+    id: 'overflow',
+    name: 'Overflow',
+    steps: [{ id: 'sum', name: 'Sum', operation: 'sum', inputs: [Number.MAX_VALUE, Number.MAX_VALUE], dependsOn: [] }],
+  };
+  assert.throws(() => executeWorkflow(overflow), /non-finite sum/);
+  assert.equal(validateWorkflow({
+    id: 'large-value',
+    name: 'Large value',
+    steps: [{ id: 'value', name: 'Value', operation: 'set', value: 'x'.repeat(10001), dependsOn: [] }],
+  }).valid, false);
 });
 
-test('scheduler handles bounded CPU/GPU capacity', () => {
-  const result = scheduleJobs([{ id: 'a', resource: 'cpu', cost: 2 }, { id: 'b', resource: 'gpu', cost: 4 }], { cpu: 2, gpu: 1 });
-  assert.deepEqual(result.scheduled, ['a']);
-  assert.deepEqual(result.queued, ['b']);
-});
-
-test('metrics and manifests validate inputs', () => {
-  assert.equal(summarizeMetrics([2, 4]).mean, 3);
-  assert.equal(auditSystemManifest({ name: 'app', version: '1.0.0', sha256: 'a'.repeat(64) }).valid, true);
-  assert.equal(auditSystemManifest({}).valid, false);
-});
-
-test('ecosystem contracts reject incomplete services', () => {
-  assert.equal(validateEcosystemContract([{ id: 'api', version: '1.0.0', healthPath: '/health' }]).valid, true);
-  assert.equal(validateEcosystemContract([{ id: 'api' }]).valid, false);
-});
-
-test('HTTP server serves the page and health/demo endpoints', async (t) => {
+test('HTTP server serves the application, shared engine, readiness, and executable demo', async (t) => {
   const server = createAppServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
+
   const page = await fetch(baseUrl);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Run local demo/);
+  assert.match(await page.text(), /Run workflow/);
+  assert.equal(page.headers.get('content-security-policy')?.includes("default-src 'self'"), true);
+
+  const browserCore = await fetch(`${baseUrl}/core.js`);
+  assert.equal(browserCore.status, 200);
+  assert.match(await browserCore.text(), /export function executeWorkflow/);
+
   const health = await fetch(`${baseUrl}/api/health`);
   assert.deepEqual(await health.json(), { status: 'ok', project: project.name });
+
   const demo = await fetch(`${baseUrl}/api/demo`);
+  const payload = await demo.json();
   assert.equal(demo.status, 200);
-  assert.equal((await demo.json()).project.name, project.name);
+  assert.equal(payload.demo.result.outputs.remaining, 8);
+
+  const unknown = await fetch(`${baseUrl}/missing`);
+  assert.equal(unknown.status, 404);
 });
