@@ -1,6 +1,7 @@
 {
   "name": "eco-workflow-engine",
   "version": "1.0.0",
+  "description": "A safe, local-first DAG workflow authoring and execution engine.",
   "private": true,
   "type": "module",
   "engines": {

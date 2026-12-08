@@ -3,25 +3,80 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="A runnable ECO-SYS project starter for ECO-SYS Workflow Engine.">
-    <title>ECO-SYS Workflow Engine | ECO-SYS</title>
-    <link rel="stylesheet" href="/styles.css">
-    <script type="module" src="/app.js"></script>
+    <meta name="description" content="Design, validate, and run dependency-aware workflows locally with a safe, deterministic execution engine.">
+    <meta name="color-scheme" content="dark">
+    <title>ECO-SYS Workflow Engine</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
   </head>
   <body>
     <main class="shell">
-      <header class="topbar"><span class="brand">ECO-SYS / STARTER</span><span class="status"><i></i> Local demo</span></header>
+      <header class="topbar">
+        <a class="brand" href="./">ECO-SYS <span>/ WORKFLOW ENGINE</span></a>
+        <span class="privacy"><i></i> Runs stay in this browser</span>
+      </header>
+
       <section class="hero">
-        <p class="eyebrow">service architecture</p>
-        <h1>ECO-SYS Workflow Engine</h1>
-        <p class="summary">A service-contract and dependency validation starter for modular ecosystem services.</p>
-        <button id="run-demo" type="button">Run local demo</button>
+        <p class="eyebrow">Local-first workflow orchestration</p>
+        <h1>Build workflows.<br>Run them with confidence.</h1>
+        <p class="summary">Define dependency-aware steps, catch invalid graphs before execution, and inspect every output. The engine only runs its built-in operations; it never evaluates arbitrary code or contacts external services.</p>
       </section>
-      <section class="panel" aria-labelledby="result-title">
-        <div class="panel-head"><h2 id="result-title">Demo output</h2><span id="health">Checking service...</span></div>
-        <pre id="result" aria-live="polite">Choose “Run local demo” to inspect deterministic sample output.</pre>
+
+      <section class="workspace" aria-label="Workflow workspace">
+        <article class="panel editor-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Workflow definition</p>
+              <h2>Configure a workflow</h2>
+            </div>
+            <label class="saved-picker">Saved
+              <select id="saved-workflows" aria-label="Load a saved workflow">
+                <option value="">Choose workflow</option>
+              </select>
+            </label>
+          </div>
+          <label for="definition">Workflow JSON</label>
+          <textarea id="definition" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="definition-help"></textarea>
+          <p class="hint" id="definition-help">Operations: <code>set</code> (scalar value), <code>sum</code> (number inputs), and <code>join</code> (scalar inputs). A reference such as <code>{"step":"prepare"}</code> must also appear in that step's <code>dependsOn</code>.</p>
+          <div class="actions">
+            <button id="validate" class="button secondary" type="button">Validate</button>
+            <button id="save" class="button secondary" type="button">Save workflow</button>
+            <button id="run" class="button primary" type="button">Run workflow</button>
+            <button id="example" class="button text-button" type="button">Load example</button>
+          </div>
+          <div id="validation" class="notice" role="status" aria-live="polite">Load the example or enter a workflow definition.</div>
+        </article>
+
+        <aside class="results-column">
+          <section class="panel result-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Latest execution</p>
+                <h2>Run results</h2>
+              </div>
+              <span id="run-status" class="run-status">Not run</span>
+            </div>
+            <pre id="result" aria-live="polite">Run a valid workflow to see its ordered steps and outputs.</pre>
+          </section>
+
+          <section class="panel history-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Browser-local history</p>
+                <h2>Recent runs</h2>
+              </div>
+            </div>
+            <ol id="history" class="history-list">
+              <li class="empty">No runs saved yet.</li>
+            </ol>
+          </section>
+        </aside>
       </section>
-      <footer>Node.js 22 · No external services or credentials required</footer>
+
+      <footer>
+        <span>Node.js 22 · No account, external service, or credentials required</span>
+        <a href="https://github.com/simoouahbiGHALINOA/eco-workflow-engine">Source and documentation</a>
+      </footer>
     </main>
   </body>
 </html>

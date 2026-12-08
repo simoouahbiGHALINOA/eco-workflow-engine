@@ -1,42 +1,54 @@
 # ECO-SYS Workflow Engine
 
-> A local starter for Workflow Engine in infrastructure and service architecture.
+A local-first workflow authoring and execution tool. Define a directed acyclic graph (DAG), validate its dependencies, run its steps in deterministic order, and inspect outputs and recent runs.
 
-## What this repository is for
+## What it does
 
-This repository is the ECO-SYS starting point for **Workflow Engine**. Its focus is modeling service boundaries and validating a local dependency graph. Use it to explore the problem area, add domain rules, and validate changes locally.
+- Validates workflow and step identifiers, operation inputs, dependencies, and cycles before execution.
+- Orders independent steps deterministically and runs dependent steps only after their inputs are ready.
+- Provides three built-in operations: `set`, `sum`, and `join`.
+- Saves workflow definitions and a bounded run history in the current browser's local storage.
+- Serves a browser UI and health/demo endpoints with the Node.js server.
+- Builds the same browser app for static hosting with GitHub Pages.
 
-## What it can do today
+No user-provided JavaScript, shell commands, network calls, database, or credentials are executed. This is a single-user local tool; browser storage is not synchronized or encrypted and is not a substitute for a shared production orchestration service.
 
-The demo checks a sample graph for duplicate service names and missing dependencies. It does not deploy services or call cloud providers.
+## Requirements and run
 
-## What you will find
-
-- `src/core.js` — tested domain helpers for the service architecture demo.
-- `server.mjs` — a small Node.js HTTP server with a browser UI and JSON endpoints.
-- `public/` — the local interface and its styles.
-- `test/core.test.js` — unit and HTTP tests.
-- `docs/` — architecture and development notes.
-- `.github/workflows/ci.yml` — install, lint, build, and test checks.
-
-## What solution you get
-
-A small, deterministic architecture check that catches incomplete service references before integration.
-
-The local app exposes `GET /api/health` for readiness and `GET /api/demo` for the deterministic example. The browser button runs that same example.
-
-## Run it
-
-Requirements: Node.js 22+ and npm 10+.
+Requires Node.js 22 or newer and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173).
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The app runs workflows in the browser; saved definitions and run history remain in that browser's local storage.
 
-Run the checks before changing or sharing the starter:
+## Define a workflow
+
+Edit the JSON in the workflow editor, then validate or run it:
+
+```json
+{
+  "id": "weekly-report",
+  "name": "Weekly report",
+  "steps": [
+    { "id": "planned", "name": "Planned work", "operation": "set", "value": 12, "dependsOn": [] },
+    { "id": "available", "name": "Available capacity", "operation": "set", "value": 20, "dependsOn": [] },
+    {
+      "id": "remaining",
+      "name": "Remaining capacity",
+      "operation": "sum",
+      "inputs": [{ "step": "available" }, -12],
+      "dependsOn": ["available"]
+    }
+  ]
+}
+```
+
+Workflow IDs and step IDs use lowercase letters, numbers, and hyphens. A step output reference (`{"step":"available"}`) must be declared in that step's `dependsOn`. Workflows are limited to 50 steps and 20 inputs per operation. `sum` accepts finite numbers; `join` accepts scalar values and an optional string separator.
+
+## Verify
 
 ```sh
 npm run lint
@@ -44,10 +56,13 @@ npm run build
 npm test
 ```
 
-## Next steps
+The HTTP endpoints are `GET /api/health` and `GET /api/demo`. The static application is written to `dist/`; the Pages workflow publishes this directory after GitHub Pages is enabled for the repository. A Pages-hosted copy uses browser storage just like the local app.
 
-Document service contracts and add graph fixtures for cycles, optional dependencies, and version compatibility.
+## Project structure
 
-## Scope
-
-This is a functional starter, not a production-ready platform. It uses no external services, credentials, database, or hardware. Add integrations only with explicit configuration, tests, and operational documentation.
+- `src/core.js` — workflow validation, stable topological ordering, and built-in operations.
+- `public/` — accessible workflow editor and browser-local persistence.
+- `server.mjs` — local static server, response security headers, readiness, and demo routes.
+- `test/core.test.js` — workflow edge cases and HTTP integration tests.
+- `docs/ARCHITECTURE.md` — execution model, limits, and trust boundaries.
+- `.github/workflows/` — CI and Pages deployment definitions.

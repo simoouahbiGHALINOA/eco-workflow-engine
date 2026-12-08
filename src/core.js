@@ -1,120 +1,180 @@
 export const project = Object.freeze({
   name: 'eco-workflow-engine',
   title: 'ECO-SYS Workflow Engine',
-  category: 'service-architecture',
+  category: 'local-workflow-orchestration',
   runtime: 'Node.js 22',
 });
 
-export function buildPlan(prompt) {
-  const normalized = String(prompt ?? '').trim();
-  if (!normalized) throw new TypeError('A prompt is required.');
-  if (normalized.length > 500) throw new RangeError('Prompts must be 500 characters or fewer.');
-  return {
-    prompt: normalized,
-    provider: 'local-template',
-    steps: ['Clarify the goal', 'Choose a small implementation slice', 'Add tests', 'Review the result'],
-  };
+export const sampleWorkflow = Object.freeze({
+  id: 'weekly-capacity-report',
+  name: 'Weekly capacity report',
+  steps: Object.freeze([
+    Object.freeze({ id: 'planned', name: 'Planned work', operation: 'set', value: 12, dependsOn: Object.freeze([]) }),
+    Object.freeze({ id: 'available', name: 'Available capacity', operation: 'set', value: 20, dependsOn: Object.freeze([]) }),
+    Object.freeze({
+      id: 'remaining',
+      name: 'Remaining capacity',
+      operation: 'sum',
+      inputs: Object.freeze([{ step: 'available' }, -12]),
+      dependsOn: Object.freeze(['available']),
+    }),
+    Object.freeze({
+      id: 'summary',
+      name: 'Report summary',
+      operation: 'join',
+      inputs: Object.freeze(['Planned: 12', 'Remaining:', { step: 'remaining' }]),
+      separator: ' ',
+      dependsOn: Object.freeze(['remaining']),
+    }),
+  ]),
+});
+
+const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isScalar = (value) => value === null ||
+  (typeof value === 'string' && value.length <= 10000) ||
+  (typeof value === 'number' && Number.isFinite(value)) ||
+  typeof value === 'boolean';
+
+function isStepReference(value) {
+  return isRecord(value) && Object.keys(value).length === 1 && typeof value.step === 'string';
 }
 
-export function createBuildMatrix(runtimes) {
-  if (!Array.isArray(runtimes) || runtimes.length === 0) throw new TypeError('At least one runtime is required.');
-  const normalized = runtimes.map((runtime) => String(runtime).trim());
-  if (normalized.some((runtime) => !runtime)) throw new TypeError('Runtime names cannot be empty.');
-  if (new Set(normalized).size !== normalized.length) throw new TypeError('Runtime names must be unique.');
-  return normalized.map((runtime) => ({ runtime, checks: ['lint', 'build', 'test'] }));
-}
-
-export function validateServiceGraph(services) {
-  if (!Array.isArray(services)) throw new TypeError('Services must be an array.');
-  const names = services.map((service) => service.name);
-  const uniqueNames = new Set(names);
-  const findings = [];
-  if (uniqueNames.size !== names.length) findings.push('duplicate-service-name');
-  for (const service of services) {
-    for (const dependency of service.dependencies ?? []) {
-      if (!uniqueNames.has(dependency)) findings.push(`missing-dependency:${service.name}:${dependency}`);
-    }
+export function validateWorkflow(workflow) {
+  const errors = [];
+  if (!isRecord(workflow)) return { valid: false, errors: ['Workflow must be a JSON object.'], order: [] };
+  if (typeof workflow.id !== 'string' || !idPattern.test(workflow.id)) {
+    errors.push('Workflow id must use lowercase letters, numbers, and hyphens (up to 64 characters).');
   }
-  return { valid: findings.length === 0, findings, serviceCount: services.length };
-}
-
-export function auditSecurityConfig(config) {
-  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new TypeError('A configuration object is required.');
-  const findings = [];
-  if (config.debug === true) findings.push('debug-mode-enabled');
-  if (config.publicAdmin === true) findings.push('admin-interface-is-public');
-  if (config.encryptionAtRest !== true) findings.push('encryption-at-rest-not-confirmed');
-  if (config.defaultCredentials === true) findings.push('default-credentials-enabled');
-  return { passed: findings.length === 0, findings };
-}
-
-export function scheduleJobs(jobs, capacity) {
-  if (!Array.isArray(jobs) || !capacity || typeof capacity !== 'object') throw new TypeError('Jobs and capacity are required.');
-  const remaining = { cpu: Number(capacity.cpu), gpu: Number(capacity.gpu) };
-  if (!Number.isFinite(remaining.cpu) || !Number.isFinite(remaining.gpu) || remaining.cpu < 0 || remaining.gpu < 0) {
-    throw new RangeError('CPU and GPU capacity must be non-negative numbers.');
+  if (typeof workflow.name !== 'string' || !workflow.name.trim() || workflow.name.length > 120) {
+    errors.push('Workflow name must contain 1 to 120 characters.');
   }
-  const scheduled = [];
-  const queued = [];
-  for (const job of jobs) {
-    const resource = job.resource;
-    const cost = Number(job.cost);
-    if (!['cpu', 'gpu'].includes(resource) || !Number.isFinite(cost) || cost <= 0) {
-      throw new TypeError('Each job needs a cpu/gpu resource and a positive cost.');
+  if (!Array.isArray(workflow.steps) || workflow.steps.length < 1 || workflow.steps.length > 50) {
+    errors.push('Workflow must contain between 1 and 50 steps.');
+    return { valid: false, errors, order: [] };
+  }
+
+  const stepIds = new Set();
+  for (const [index, step] of workflow.steps.entries()) {
+    const label = `Step ${index + 1}`;
+    if (!isRecord(step)) {
+      errors.push(`${label} must be an object.`);
+      continue;
     }
-    if (remaining[resource] >= cost) {
-      remaining[resource] -= cost;
-      scheduled.push(job.id);
+    if (typeof step.id !== 'string' || !idPattern.test(step.id)) {
+      errors.push(`${label} id must use lowercase letters, numbers, and hyphens.`);
+    } else if (stepIds.has(step.id)) {
+      errors.push(`Duplicate step id: ${step.id}.`);
     } else {
-      queued.push(job.id);
+      stepIds.add(step.id);
+    }
+    if (typeof step.name !== 'string' || !step.name.trim() || step.name.length > 120) {
+      errors.push(`${label} name must contain 1 to 120 characters.`);
+    }
+    if (!['set', 'sum', 'join'].includes(step.operation)) {
+      errors.push(`${label} operation must be set, sum, or join.`);
+    } else if (step.operation === 'set' && (!Object.hasOwn(step, 'value') || !isScalar(step.value))) {
+      errors.push(`${label} set operation requires a string, number, boolean, or null value.`);
+    } else if (step.operation === 'sum' || step.operation === 'join') {
+      if (!Array.isArray(step.inputs) || step.inputs.length < 1 || step.inputs.length > 20) {
+        errors.push(`${label} ${step.operation} operation requires between 1 and 20 inputs.`);
+      } else {
+        for (const input of step.inputs) {
+          if (isStepReference(input)) {
+            if (input.step === step.id) errors.push(`${label} cannot reference itself.`);
+          } else if (step.operation === 'sum' && (typeof input !== 'number' || !Number.isFinite(input))) {
+            errors.push(`${label} sum inputs must be finite numbers or step references.`);
+          } else if (step.operation === 'join' && !isScalar(input)) {
+            errors.push(`${label} join inputs must be scalar values or step references.`);
+          }
+        }
+      }
+      if (step.operation === 'join' && step.separator !== undefined &&
+          (typeof step.separator !== 'string' || step.separator.length > 100)) {
+        errors.push(`${label} join separator must be a string of at most 100 characters.`);
+      }
+    }
+    if (!Array.isArray(step.dependsOn) || step.dependsOn.length > 50 ||
+        step.dependsOn.some((dependency) => typeof dependency !== 'string')) {
+      errors.push(`${label} dependsOn must be an array of step ids.`);
+    } else if (new Set(step.dependsOn).size !== step.dependsOn.length) {
+      errors.push(`${label} has duplicate dependencies.`);
     }
   }
-  return { scheduled, queued, remaining };
-}
 
-export function summarizeMetrics(values) {
-  if (!Array.isArray(values) || values.length === 0 || values.some((value) => !Number.isFinite(value))) {
-    throw new TypeError('Metrics must be a non-empty array of finite numbers.');
+  const stepsById = new Map(workflow.steps.filter(isRecord).map((step) => [step.id, step]));
+  for (const step of workflow.steps.filter(isRecord)) {
+    if (!Array.isArray(step.dependsOn)) continue;
+    for (const dependency of step.dependsOn) {
+      if (!stepIds.has(dependency)) errors.push(`Step ${step.id} depends on missing step ${dependency}.`);
+      if (dependency === step.id) errors.push(`Step ${step.id} cannot depend on itself.`);
+    }
+    if (Array.isArray(step.inputs)) {
+      for (const input of step.inputs.filter(isStepReference)) {
+        if (!stepIds.has(input.step)) errors.push(`Step ${step.id} references missing step ${input.step}.`);
+        else if (!step.dependsOn.includes(input.step)) {
+          errors.push(`Step ${step.id} must declare ${input.step} in dependsOn before using its output.`);
+        }
+      }
+    }
   }
-  const total = values.reduce((sum, value) => sum + value, 0);
-  return { count: values.length, min: Math.min(...values), max: Math.max(...values), mean: total / values.length };
-}
 
-export function auditSystemManifest(manifest) {
-  if (!manifest || typeof manifest !== 'object') throw new TypeError('A manifest is required.');
-  const findings = [];
-  if (typeof manifest.name !== 'string' || !manifest.name.trim()) findings.push('missing-name');
-  if (typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.version)) findings.push('invalid-version');
-  if (typeof manifest.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(manifest.sha256)) findings.push('invalid-sha256');
-  return { valid: findings.length === 0, findings };
-}
-
-export function validateEcosystemContract(services) {
-  if (!Array.isArray(services)) throw new TypeError('Services must be an array.');
-  const findings = [];
-  for (const service of services) {
-    if (!service.id || !service.version || !service.healthPath) findings.push('incomplete-service-contract');
+  const indegrees = new Map([...stepsById.keys()].map((id) => [id, 0]));
+  const dependents = new Map([...stepsById.keys()].map((id) => [id, []]));
+  for (const step of workflow.steps.filter(isRecord)) {
+    if (!Array.isArray(step.dependsOn)) continue;
+    for (const dependency of step.dependsOn) {
+      if (dependents.has(dependency) && indegrees.has(step.id)) {
+        indegrees.set(step.id, indegrees.get(step.id) + 1);
+        dependents.get(dependency).push(step.id);
+      }
+    }
   }
-  return { valid: findings.length === 0, findings, serviceCount: services.length };
+  const ready = workflow.steps.filter((step) => isRecord(step) && indegrees.get(step.id) === 0).map((step) => step.id);
+  const order = [];
+  while (ready.length) {
+    const id = ready.shift();
+    order.push(id);
+    for (const dependent of dependents.get(id) ?? []) {
+      indegrees.set(dependent, indegrees.get(dependent) - 1);
+      if (indegrees.get(dependent) === 0) ready.push(dependent);
+    }
+  }
+  if (order.length !== stepsById.size) errors.push('Workflow dependencies contain a cycle or duplicate step ids.');
+
+  return { valid: errors.length === 0, errors, order };
+}
+
+export function executeWorkflow(workflow) {
+  const validation = validateWorkflow(workflow);
+  if (!validation.valid) throw new TypeError(validation.errors.join(' '));
+  const stepsById = new Map(workflow.steps.map((step) => [step.id, step]));
+  const outputs = {};
+  const results = validation.order.map((id) => {
+    const step = stepsById.get(id);
+    const resolveInput = (input) => isStepReference(input) ? outputs[input.step] : input;
+    let output;
+    if (step.operation === 'set') output = step.value;
+    if (step.operation === 'sum') {
+      output = step.inputs.reduce((total, input) => {
+        const value = resolveInput(input);
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          throw new TypeError(`Step ${step.id} can only sum finite numeric outputs.`);
+        }
+        const nextTotal = total + value;
+        if (!Number.isFinite(nextTotal)) throw new RangeError(`Step ${step.id} produced a non-finite sum.`);
+        return nextTotal;
+      }, 0);
+    }
+    if (step.operation === 'join') {
+      output = step.inputs.map((input) => String(resolveInput(input))).join(step.separator ?? '');
+    }
+    outputs[id] = output;
+    return { id, name: step.name, status: 'succeeded', output };
+  });
+  return { workflowId: workflow.id, workflowName: workflow.name, status: 'succeeded', order: validation.order, steps: results, outputs };
 }
 
 export function runDemo() {
-  switch (project.category) {
-    case 'developer-workflow':
-      return { result: buildPlan('Create a testable ECO-SYS feature'), mode: 'local deterministic template' };
-    case 'defensive-security':
-      return { result: auditSecurityConfig({ debug: false, publicAdmin: false, encryptionAtRest: true, defaultCredentials: false }), mode: 'offline sample audit' };
-    case 'compute-simulation':
-      return { result: scheduleJobs([{ id: 'cpu-demo', resource: 'cpu', cost: 2 }, { id: 'gpu-demo', resource: 'gpu', cost: 1 }], { cpu: 4, gpu: 2 }), mode: 'simulated scheduling' };
-    case 'analytics':
-      return { result: summarizeMetrics([12, 14, 11, 18]), mode: 'sample metrics' };
-    case 'system-validation':
-      return { result: auditSystemManifest({ name: project.name, version: '1.0.0', sha256: 'a'.repeat(64) }), mode: 'read-only manifest check' };
-    case 'service-architecture':
-      return { result: validateServiceGraph([{ name: 'gateway', dependencies: ['catalog'] }, { name: 'catalog', dependencies: [] }]), mode: 'local dependency graph' };
-    case 'language-tooling':
-      return { result: createBuildMatrix(['Node.js 22']), mode: 'local build matrix' };
-    default:
-      return { result: validateEcosystemContract([{ id: project.name, version: '1.0.0', healthPath: '/api/health' }]), mode: 'local contract check' };
-  }
+  return { mode: 'local deterministic workflow execution', result: executeWorkflow(sampleWorkflow) };
 }
