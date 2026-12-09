@@ -25,7 +25,7 @@ function setSecurityHeaders(response) {
 
 export function createAppServer() {
   return createServer(async (request, response) => {
-    setSecurityHeaders(response);
+      setSecurityHeaders(response);
     if (request.method !== 'GET') {
       response.writeHead(405, { Allow: 'GET', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');

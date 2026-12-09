@@ -1,0 +1,2 @@
+$ node scripts/lint.mjs
+Syntax check passed for 6 JavaScript files.
