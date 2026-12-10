@@ -1,0 +1,2 @@
+$ node scripts/build.mjs
+Browser assets and the shared workflow engine built into dist/.
