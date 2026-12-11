@@ -1,68 +1,58 @@
-# ECO-SYS Workflow Engine
+<div align="center">
 
-A local-first workflow authoring and execution tool. Define a directed acyclic graph (DAG), validate its dependencies, run its steps in deterministic order, and inspect outputs and recent runs.
+# eco-workflow-engine
 
-## What it does
+**ECO-SYS | Workflow Engine Project**
 
-- Validates workflow and step identifiers, operation inputs, dependencies, and cycles before execution.
-- Orders independent steps deterministically and runs dependent steps only after their inputs are ready.
-- Provides three built-in operations: `set`, `sum`, and `join`.
-- Saves workflow definitions and a bounded run history in the current browser's local storage.
-- Serves a browser UI and health/demo endpoints with the Node.js server.
-- Builds the same browser app for static hosting with GitHub Pages.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/simoouahbiGHALINOA/eco-workflow-engine/blob/main/LICENSE)
+[![Technology: Node.js](https://img.shields.io/badge/Technology-Node.js-informational.svg)](https://github.com/simoouahbiGHALINOA/eco-workflow-engine)
 
-No user-provided JavaScript, shell commands, network calls, database, or credentials are executed. This is a single-user local tool; browser storage is not synchronized or encrypted and is not a substitute for a shared production orchestration service.
+</div>
 
-## Requirements and run
+---
 
-Requires Node.js 22 or newer and npm.
+## Overview
 
-```sh
+**eco-workflow-engine** is the ECO-SYS project for workflow orchestration. It is maintained as
+an independent repository, with its own source, project identity, and release
+history. This README describes this repository specifically; it does not
+replace its project or claim features that are not implemented here.
+
+## Project layout
+
+- src/ - application or library source.
+- public/ - static assets, when used by this project.
+- .github/workflows/ - repository automation and CI.
+- LICENSE - the license terms applying to this repository.
+
+## Development
+
+The primary implementation technology is **Node.js**.
+
+```powershell
 npm ci
 npm run dev
-```
-
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The app runs workflows in the browser; saved definitions and run history remain in that browser's local storage.
-
-## Define a workflow
-
-Edit the JSON in the workflow editor, then validate or run it:
-
-```json
-{
-  "id": "weekly-report",
-  "name": "Weekly report",
-  "steps": [
-    { "id": "planned", "name": "Planned work", "operation": "set", "value": 12, "dependsOn": [] },
-    { "id": "available", "name": "Available capacity", "operation": "set", "value": 20, "dependsOn": [] },
-    {
-      "id": "remaining",
-      "name": "Remaining capacity",
-      "operation": "sum",
-      "inputs": [{ "step": "available" }, -12],
-      "dependsOn": ["available"]
-    }
-  ]
-}
-```
-
-Workflow IDs and step IDs use lowercase letters, numbers, and hyphens. A step output reference (`{"step":"available"}`) must be declared in that step's `dependsOn`. Workflows are limited to 50 steps and 20 inputs per operation. `sum` accepts finite numbers; `join` accepts scalar values and an optional string separator.
-
-## Verify
-
-```sh
-npm run lint
 npm run build
 npm test
 ```
 
-The HTTP endpoints are `GET /api/health` and `GET /api/demo`. The static application is written to `dist/`; the Pages workflow publishes this directory after GitHub Pages is enabled for the repository. A Pages-hosted copy uses browser storage just like the local app.
+Run the project-specific CI workflow before publishing changes. Add required
+credentials only through the host's secret manager; do not commit secrets.
 
-## Project structure
+## ECO-SYS integration
 
-- `src/core.js` — workflow validation, stable topological ordering, and built-in operations.
-- `public/` — accessible workflow editor and browser-local persistence.
-- `server.mjs` — local static server, response security headers, readiness, and demo routes.
-- `test/core.test.js` — workflow edge cases and HTTP integration tests.
-- `docs/ARCHITECTURE.md` — execution model, limits, and trust boundaries.
-- `.github/workflows/` — CI and Pages deployment definitions.
+This project is maintained as part of the [ECO-SYS ecosystem](https://github.com/simoouahbiGHALINOA/HYPERSCALE-ecosystem).
+
+## License
+
+This repository's license is documented in [MIT](https://github.com/simoouahbiGHALINOA/eco-workflow-engine/blob/main/LICENSE).
+See the [ECO-SYS ecosystem](https://github.com/simoouahbiGHALINOA/HYPERSCALE-ecosystem)
+for related projects and shared tooling.
+
+---
+
+<div align="center">
+
+[Repository](https://github.com/simoouahbiGHALINOA/eco-workflow-engine) | [README](https://github.com/simoouahbiGHALINOA/eco-workflow-engine#readme) | [License](https://github.com/simoouahbiGHALINOA/eco-workflow-engine/blob/main/LICENSE)
+
+</div>
