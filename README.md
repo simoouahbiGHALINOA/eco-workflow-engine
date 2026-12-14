@@ -78,3 +78,15 @@ for related projects and shared tooling.
 [Repository](https://github.com/simoouahbiGHALINOA/eco-workflow-engine) | [README](https://github.com/simoouahbiGHALINOA/eco-workflow-engine#readme) | [License](https://github.com/simoouahbiGHALINOA/eco-workflow-engine/blob/main/LICENSE)
 
 </div>
+
+<!-- ECO-SYS PROFILE START -->
+## 🌿 Workflow Engine
+
+**About 🧭:** Local-first DAG workflow authoring and execution engine with validation, 🔁 safe built-in operations, and browser-local run history. | ECO-SYS
+
+⚙️ **Website:** [https://simoouahbighalinoa.github.io/eco-workflow-engine/](https://simoouahbighalinoa.github.io/eco-workflow-engine/)
+
+**Contribute 🧰:** Developers, researchers, educators, and community members are invited to explore, share feedback, improve documentation, and propose practical changes through issues and pull requests. 🧋
+
+🐢 **Guiding values:** Open collaboration | clear documentation | reliable, useful software.
+<!-- ECO-SYS PROFILE END -->
