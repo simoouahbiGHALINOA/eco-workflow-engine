@@ -1,0 +1,47 @@
+$ node --test
+TAP version 13
+# Subtest: project metadata describes the workflow engine
+ok 1 - project metadata describes the workflow engine
+  ---
+  duration_ms: 2.941
+  type: 'test'
+  ...
+# Subtest: sample workflow validates and executes dependencies before consumers
+ok 2 - sample workflow validates and executes dependencies before consumers
+  ---
+  duration_ms: 1.9206
+  type: 'test'
+  ...
+# Subtest: validator rejects missing dependencies, undeclared output references, and cycles
+ok 3 - validator rejects missing dependencies, undeclared output references, and cycles
+  ---
+  duration_ms: 0.6864
+  type: 'test'
+  ...
+# Subtest: validator enforces bounded workflow and step inputs
+ok 4 - validator enforces bounded workflow and step inputs
+  ---
+  duration_ms: 1.1241
+  type: 'test'
+  ...
+# Subtest: engine rejects non-finite arithmetic and oversized string values
+ok 5 - engine rejects non-finite arithmetic and oversized string values
+  ---
+  duration_ms: 0.4267
+  type: 'test'
+  ...
+# Subtest: HTTP server serves the application, shared engine, readiness, and executable demo
+ok 6 - HTTP server serves the application, shared engine, readiness, and executable demo
+  ---
+  duration_ms: 227.3731
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 744.6578
